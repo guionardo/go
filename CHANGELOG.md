@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.10.0] — 2026-11-30
+
+### Fixed
+- `cache/mem` no longer mutates the ordered store while holding a read lock when
+  expired entries are read concurrently.
+- `cache.SingleflightGetOrSet` now coalesces by the comparable key itself, so
+  distinct keys with the same string representation cannot share a load.
+
+### Documentation
+- Clarified the typed-key singleflight behavior and provider key serialization
+  caveat in the cache documentation.
+
 ## [v1.6] — 2026-08-08
 
 ### Added

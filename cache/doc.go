@@ -4,7 +4,7 @@
 // The Cache[K, V] interface exposes Get, Set, Delete, GetOrSet, and Close —
 // all accepting context.Context for cancellation and timeout propagation.
 // GetOrSet's setter receives a context.Context (the caller's ctx) and is
-// invoked only on a miss; concurrent misses on the same key may be deduplicated.
+// invoked only on a miss; concurrent misses on the same typed key are deduplicated.
 //
 // Usage:
 //
@@ -62,7 +62,7 @@
 // not signal close. Consumers branch with errors.Is, never with ==.
 //
 // SingleflightGetOrSet[K, V] is an exported helper that dedups concurrent
-// GetOrSet misses on the same key. Providers embed it to share one
+// GetOrSet misses on the same typed key. Providers embed it to share one
 // implementation of the miss-path setter wrap (see Phase 6).
 //
 // Consumer code imports providers at construction time only —

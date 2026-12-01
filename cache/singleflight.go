@@ -2,23 +2,28 @@ package cache
 
 import (
 	"context"
-	"fmt"
+	"sync"
 	"time"
-
-	"golang.org/x/sync/singleflight"
 )
 
 // SingleflightGetOrSet deduplicates concurrent GetOrSet misses on the same
-// key: when many callers miss the same key at once, the setter runs exactly
+// key: when many callers miss the same typed key at once, the setter runs exactly
 // once and every caller receives the identical value or error. Providers
 // embed a value of this type (state persists per provider instance) and
 // delegate their GetOrSet to Do, passing their own Get/Set closures.
 type SingleflightGetOrSet[K comparable, V any] struct {
-	group singleflight.Group
+	mu    sync.Mutex
+	calls map[K]*singleflightCall[V]
+}
+
+type singleflightCall[V any] struct {
+	done  chan struct{}
+	value V
+	err   error
 }
 
 // Do blocks until the value for key is available, deduplicating concurrent
-// misses on the same key.
+// misses on the same typed key.
 //
 // The fast-path Get runs OUTSIDE the singleflight group, so a cache hit
 // returns immediately without singleflight lock contention. On a miss, the
@@ -40,34 +45,41 @@ func (s *SingleflightGetOrSet[K, V]) Do(
 	setter func(context.Context) (V, error),
 	ttl ...time.Duration,
 ) (V, error) {
-	var zero V
-
 	if v, err := get(ctx, key); err == nil {
 		return v, nil // fast-path Get stays OUTSIDE the group (SF-02)
 	}
 
-	v, err, _ := s.group.Do(fmt.Sprint(key), func() (any, error) {
-		// double-check Get: another leader may have Set while we queued (SF-08)
-		if v, err := get(ctx, key); err == nil {
-			return v, nil
-		}
-		// setter runs only in the leader's goroutine with the leader's ctx (D-04)
-		computed, err := s.callSetter(setter, ctx)
-		if err != nil {
-			return zero, err
-		}
-		// Set runs once, inside the fn (D-18 ttl passthrough, D-19 leader wins)
-		if err := set(ctx, key, computed, ttl...); err != nil {
-			return zero, err
-		}
+	s.mu.Lock()
+	if s.calls == nil {
+		s.calls = make(map[K]*singleflightCall[V])
+	}
+	if call, ok := s.calls[key]; ok {
+		s.mu.Unlock()
+		<-call.done
+		return call.value, call.err
+	}
+	call := &singleflightCall[V]{done: make(chan struct{})}
+	s.calls[key] = call
+	s.mu.Unlock()
 
-		return computed, nil
-	})
-	if err != nil {
-		return zero, err
+	// double-check Get: another leader may have Set while we queued (SF-08)
+	if v, err := get(ctx, key); err == nil {
+		call.value = v
+	} else {
+		// setter runs only in the leader's goroutine with the leader's ctx (D-04)
+		call.value, call.err = s.callSetter(setter, ctx)
+		if call.err == nil {
+			// Set runs once, inside the fn (D-18 ttl passthrough, D-19 leader wins)
+			call.err = set(ctx, key, call.value, ttl...)
+		}
 	}
 
-	return v.(V), nil
+	s.mu.Lock()
+	delete(s.calls, key)
+	s.mu.Unlock()
+	close(call.done)
+
+	return call.value, call.err
 }
 
 // callSetter runs the setter with panic recovery. A recovered panic becomes a

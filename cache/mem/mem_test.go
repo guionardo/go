@@ -74,6 +74,24 @@ func TestMemCache_SetGet(t *testing.T) { //nolint:funlen
 	})
 }
 
+func TestMemCache_ConcurrentExpiredGets(t *testing.T) {
+	c := mem.New[string, string](t.Context(), mem.WithDefaultTTL(time.Millisecond))
+	require.NoError(t, c.Set(t.Context(), "expired", "value"))
+	time.Sleep(10 * time.Millisecond)
+
+	const readers = 32
+	var wg sync.WaitGroup
+	for range readers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := c.Get(t.Context(), "expired")
+			assert.Error(t, err)
+		}()
+	}
+	wg.Wait()
+}
+
 func TestMemCache_Delete(t *testing.T) {
 	t.Parallel()
 
