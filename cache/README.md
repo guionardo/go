@@ -51,9 +51,11 @@ dedup logic exist once for all six backends rather than per backend.
 `GetOrSet` is backed by `cache.SingleflightGetOrSet`, embedded per provider instance:
 
 - The fast-path `Get` runs *outside* the singleflight group, so a hit never touches
-  the group. On a miss, the group function double-checks the store before computing
+  the group. On a miss, the per-key call double-checks the store before computing
   (a concurrent direct `Set` is not clobbered), then runs the setter exactly once in
   the leader's goroutine with the leader's context and stores the result.
+- Singleflight identity uses the comparable key itself, so distinct keys with the
+  same string representation cannot collide.
 - Concurrent misses on the same key share the leader's outcome: one setter call, one
   identical value or error for every waiter. When callers pass different TTLs, the
   **leader's TTL wins**; joiners receive the value as of when the leader started, so
@@ -167,7 +169,8 @@ encode values with `encoding/json`, so `V` must round-trip through it — unexpo
 fields and non-JSON types are lost or fail. `cache/mem` stores `V` directly. Keys are
 rendered with `fmt.Sprint` by those providers, so two distinct `K` values with the
 same string form (`1` and `"1"`) would collide; use a `K` whose `Sprint` form is
-unique.
+unique. The in-process `GetOrSet` singleflight uses the comparable key directly
+and does not have this collision issue.
 
 **TTL defaults.** `cache/mem` defaults to a 5-minute TTL; the other providers default
 to no expiry. A per-call TTL applies only when positive and otherwise falls back to

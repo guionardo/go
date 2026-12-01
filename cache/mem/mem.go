@@ -41,8 +41,8 @@ func New[K comparable, V any](ctx context.Context, opts ...ConfigFunc) cache.Bat
 }
 
 func (c *memoryCache[K, V]) GetFunc(ctx context.Context, key K) (value V, err error) {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
 
 	value, ok := c.store.get(key)
 	if !ok {
@@ -82,10 +82,10 @@ func (c *memoryCache[K, V]) CloseFunc() error {
 	return nil
 }
 
-// MGetFunc retrieves values for multiple keys under a single read lock.
+// MGetFunc retrieves values for multiple keys under a single lock.
 func (c *memoryCache[K, V]) MGetFunc(ctx context.Context, keys ...K) map[K]V {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
 
 	result := make(map[K]V, len(keys))
 	for _, key := range keys {

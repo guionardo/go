@@ -13,6 +13,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type collidingKey int
+
+func (collidingKey) String() string { return "same" }
+
 // TestSingleflightGetOrSet_SetterRunsOnce verifies that N concurrent misses on
 // the same key run the setter exactly once and every caller receives the same
 // value (ROADMAP success criterion 1).
@@ -89,6 +93,40 @@ func TestSingleflightGetOrSet_SetterRunsOnce(t *testing.T) { //nolint:funlen,unp
 	require.NoError(t, err)
 	assert.Equal(t, computed, v)
 	assert.Equal(t, int64(1), setterRuns.Load(), "cached read must not re-run the setter")
+}
+
+func TestSingleflightGetOrSet_DistinctKeysDoNotCollide(t *testing.T) {
+	t.Parallel()
+
+	var runs atomic.Int64
+	sf := &cache.SingleflightGetOrSet[collidingKey, collidingKey]{}
+	get := func(context.Context, collidingKey) (collidingKey, error) {
+		return 0, cache.ErrMiss
+	}
+	set := func(context.Context, collidingKey, collidingKey, ...time.Duration) error {
+		return nil
+	}
+	setter := func(ctx context.Context) (collidingKey, error) {
+		runs.Add(1)
+		return ctx.Value("key").(collidingKey), nil
+	}
+
+	results := make(chan collidingKey, 2)
+	for _, key := range []collidingKey{1, 2} {
+		key := key
+		ctx := context.WithValue(t.Context(), "key", key)
+		go func() {
+			got, err := sf.Do(ctx, key, get, set, setter)
+			if err != nil {
+				results <- 0
+				return
+			}
+			results <- got
+		}()
+	}
+
+	assert.ElementsMatch(t, []collidingKey{1, 2}, []collidingKey{<-results, <-results})
+	assert.Equal(t, int64(2), runs.Load())
 }
 
 // TestSingleflightGetOrSet_PanicRecovery verifies that a panicking setter
