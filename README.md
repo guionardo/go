@@ -58,6 +58,7 @@ func main() {
 | `mid` | Cross-platform machine identifier (Linux, macOS, Windows) | [README](./mid/README.md) · [API](https://pkg.go.dev/github.com/guionardo/go/mid) |
 | `path_tools` | File and directory path helpers — existence, creation, Go-root detection | [README](./path_tools/README.md) · [API](https://pkg.go.dev/github.com/guionardo/go/path_tools) |
 | `project_probe` | Never-fail project detection across Go, Python, JavaScript, Rust, Java, PHP and C#/.NET | [README](./project_probe/README.md) · [API](https://pkg.go.dev/github.com/guionardo/go/project_probe) |
+| `processmetrics` | Cross-platform CPU and memory sampling for one process | [README](./processmetrics/README.md) · [API](https://pkg.go.dev/github.com/guionardo/go/processmetrics) |
 | `reflect_tools` | Zero-value checking through reflection | [README](./reflect_tools/README.md) · [API](https://pkg.go.dev/github.com/guionardo/go/reflect_tools) |
 | `release` | Self-update through GitHub Releases — version check, digest verification, atomic swap, relaunch | [README](./release/README.md) · [API](https://pkg.go.dev/github.com/guionardo/go/release) |
 | `set` | Generic set with algebra (union, intersect, diff), JSON, and SQL scan/valuer support | [README](./set/README.md) · [API](https://pkg.go.dev/github.com/guionardo/go/set) |
