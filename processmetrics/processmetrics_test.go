@@ -27,6 +27,17 @@ func TestNewRejectsInvalidPID(t *testing.T) {
 	require.ErrorContains(t, err, "pid must be positive")
 }
 
+func TestNewUsesDefaultInterval(t *testing.T) {
+	sampler, err := New(int32(os.Getpid()), 0)
+	require.NoError(t, err)
+	require.Equal(t, defaultInterval, sampler.interval)
+}
+
+func TestNilSamplerReturnsError(t *testing.T) {
+	_, err := (*Sampler)(nil).Sample(context.Background())
+	require.ErrorContains(t, err, "nil sampler")
+}
+
 func TestSampleHonorsCancelledContext(t *testing.T) {
 	sampler, err := New(int32(os.Getpid()), time.Millisecond)
 	require.NoError(t, err)
